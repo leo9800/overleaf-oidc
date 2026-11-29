@@ -13,6 +13,7 @@ import UploadsRouter from './Features/Uploads/UploadsRouter.mjs'
 import metrics from '@overleaf/metrics'
 import ReferalController from './Features/Referal/ReferalController.mjs'
 import AuthenticationController from './Features/Authentication/AuthenticationController.mjs'
+import OidcAuthentication from './Features/Authentication/OidcAuthentication.mjs'
 import PermissionsController from './Features/Authorization/PermissionsController.mjs'
 import SessionManager from './Features/Authentication/SessionManager.mjs'
 import TagsController from './Features/Tags/TagsController.mjs'
@@ -216,6 +217,7 @@ const statusCompilerSchema = z.object({
 })
 
 async function initialize(webRouter, privateApiRouter, publicApiRouter) {
+  OidcAuthentication.apply(webRouter)
   webRouter.use(unsupportedBrowserMiddleware)
 
   if (!Settings.allowPublicAccess) {

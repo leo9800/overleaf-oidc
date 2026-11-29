@@ -28,6 +28,7 @@ import HttpErrorHandler from '../Features/Errors/HttpErrorHandler.mjs'
 import UserSessionsManager from '../Features/User/UserSessionsManager.mjs'
 import AuthenticationController from '../Features/Authentication/AuthenticationController.mjs'
 import SessionManager from '../Features/Authentication/SessionManager.mjs'
+import OidcAuthentication from '../Features/Authentication/OidcAuthentication.mjs'
 import AdminAuthorizationHelper from '../Features/Helpers/AdminAuthorizationHelper.mjs'
 import Modules from './Modules.mjs'
 import expressLocals from './ExpressLocals.mjs'
@@ -178,6 +179,7 @@ const sessionSecrets = [
 ].filter(Boolean)
 
 webRouter.use(cookieParser(sessionSecrets))
+webRouter.use(OidcAuthentication.bootstrap)
 webRouter.use(CookieMetrics.middleware)
 SessionAutostartMiddleware.applyInitialMiddleware(webRouter)
 await Modules.applyMiddleware(webRouter, 'sessionMiddleware', {
@@ -200,6 +202,8 @@ webRouter.use(
     rolling: Settings.cookieRollingSession === true,
   })
 )
+
+webRouter.use(OidcAuthentication.middleware)
 
 if (Features.hasFeature('saas')) {
   webRouter.use(AnalyticsManager.analyticsIdMiddleware)

@@ -18,6 +18,7 @@ import EmailHandler from '../Email/EmailHandler.mjs'
 import UrlHelper from '../Helpers/UrlHelper.mjs'
 import { promisify } from 'node:util'
 import { expressify } from '@overleaf/promise-utils'
+import OidcAuthentication from '../Authentication/OidcAuthentication.mjs'
 import { sanitizeControlCharacters } from '../../infrastructure/Sanitize.mjs'
 import { acceptsJson } from '../../infrastructure/RequestContentTypeDetection.mjs'
 import Modules from '../../infrastructure/Modules.mjs'
@@ -590,6 +591,7 @@ async function updateUserSettings(req, res, next) {
 }
 
 async function doLogout(req) {
+  OidcAuthentication.clearRenewal(req.res)
   metrics.inc('user.logout')
   const user = SessionManager.getSessionUser(req.session)
   logger.debug({ user }, 'logging out')

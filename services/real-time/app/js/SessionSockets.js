@@ -37,6 +37,44 @@ export default function (io, sessionStore, cookieParser, cookieName) {
           metrics.inc('session.cookie', 1, { status: 'missing' })
           return next(missingSessionError, socket)
         }
+        if (session.oidc) {
+          // Cookie expiry alone cannot terminate an already-open editor socket.
+          // Refresh happens on the web service; real-time only reads session
+          // metadata and must never receive or refresh OAuth tokens.
+          if (!(session.oidc.accessExpiresAt > Date.now())) {
+            socket.disconnect()
+            return next(missingSessionError, socket)
+          }
+          let timer
+          let disconnected = false
+          const schedule = current => {
+            if (disconnected) return
+            timer = setTimeout(
+              () => {
+                sessionStore.get(sessionId, (err, latest) => {
+                  if (
+                    err ||
+                    !latest?.oidc ||
+                    !(latest.oidc.accessExpiresAt > Date.now())
+                  ) {
+                    return socket.disconnect()
+                  }
+                  schedule(latest)
+                })
+              },
+              Math.max(
+                1,
+                Math.min(15_000, current.oidc.accessExpiresAt - Date.now())
+              )
+            )
+            timer.unref?.()
+          }
+          socket.once('disconnect', () => {
+            disconnected = true
+            clearTimeout(timer)
+          })
+          schedule(session)
+        }
         metrics.inc('session.cookie', 1, { status: 'signed' })
         next(null, socket, session)
       })

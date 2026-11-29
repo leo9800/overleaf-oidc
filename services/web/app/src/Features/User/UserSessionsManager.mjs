@@ -126,7 +126,12 @@ const UserSessionsManager = {
 
     // Use sequential processing to avoid overwhelming Redis
     for (const key of keysToDelete) {
-      await rclient.del(key)
+      const sid = key.slice('sess:'.length)
+      if (Settings.oidc?.enabled) {
+        await rclient.del(key, `oidc:grant:${sid}`, `oidc:tx:${sid}`)
+      } else {
+        await rclient.del(key)
+      }
     }
 
     await rclient.srem(sessionSetKey, keysToDelete)

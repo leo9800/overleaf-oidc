@@ -1,4 +1,4 @@
-import { vi, expect, describe, beforeEach, it } from 'vitest'
+import { vi, expect, describe, beforeEach, afterEach, it } from 'vitest'
 import { EventEmitter } from 'node:events'
 import sinon from 'sinon'
 const modulePath = '../../../app/js/SessionSockets'
@@ -41,6 +41,57 @@ describe('SessionSockets', function () {
       ctx.SessionSockets.once('connection', fn)
       return ctx.io.emit('connection', socket)
     }
+  })
+
+  describe('OIDC access expiration', function () {
+    beforeEach(function (ctx) {
+      vi.useFakeTimers()
+      ctx.current = {
+        user: { _id: '123' },
+        oidc: { accessExpiresAt: Date.now() + 60_000 },
+      }
+      ctx.sessionStore.get.callsFake((_id, cb) => cb(null, ctx.current))
+      ctx.socket = new EventEmitter()
+      ctx.socket.handshake = { _signedCookies: { 'ol.sid': ctx.id1 } }
+      ctx.socket.disconnect = sinon
+        .stub()
+        .callsFake(() => ctx.socket.emit('disconnect'))
+    })
+    afterEach(function (ctx) {
+      ctx.socket.emit('disconnect')
+      vi.useRealTimers()
+    })
+    it('rejects an already expired session at the handshake', function (ctx) {
+      ctx.current.oidc.accessExpiresAt = Date.now() - 1
+      let result
+      ctx.checkSocket(ctx.socket, error => {
+        result = error
+      })
+      expect(result).to.exist
+      expect(ctx.socket.disconnect.calledOnce).to.equal(true)
+    })
+    it('disconnects an established socket at access expiry', function (ctx) {
+      ctx.current.oidc.accessExpiresAt = Date.now() + 1000
+      ctx.checkSocket(ctx.socket, () => {})
+      vi.advanceTimersByTime(1000)
+      expect(ctx.socket.disconnect.calledOnce).to.equal(true)
+    })
+    it('keeps a socket alive when web has refreshed its session', function (ctx) {
+      ctx.current.oidc.accessExpiresAt = Date.now() + 1000
+      ctx.checkSocket(ctx.socket, () => {})
+      ctx.current = {
+        ...ctx.current,
+        oidc: { accessExpiresAt: Date.now() + 60_000 },
+      }
+      vi.advanceTimersByTime(1000)
+      expect(ctx.socket.disconnect.called).to.equal(false)
+    })
+    it('disconnects revoked sessions on the next check', function (ctx) {
+      ctx.checkSocket(ctx.socket, () => {})
+      ctx.current = null
+      vi.advanceTimersByTime(15_000)
+      expect(ctx.socket.disconnect.calledOnce).to.equal(true)
+    })
   })
 
   describe('without cookies', function () {

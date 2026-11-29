@@ -53,6 +53,11 @@ export const UserSchema = new Schema(
     role: { type: String, default: '' },
     institution: { type: String, default: '' },
     hashedPassword: String,
+    // OIDC identity is scoped to its issuer. Email/username are not identity keys.
+    oidc: {
+      issuer: String,
+      subject: String,
+    },
     enrollment: {
       sso: [
         {

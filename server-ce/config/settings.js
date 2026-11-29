@@ -54,6 +54,22 @@ const settings = {
 
   brandPrefix: '',
 
+  oidc: {
+    enabled: process.env.OVERLEAF_OIDC_ENABLED === 'true',
+    issuer: process.env.OVERLEAF_OIDC_ISSUER,
+    clientId: process.env.OVERLEAF_OIDC_CLIENT_ID,
+    clientSecret: process.env.OVERLEAF_OIDC_CLIENT_SECRET,
+    clientAuthMethod:
+      process.env.OVERLEAF_OIDC_CLIENT_AUTH_METHOD || 'client_secret_basic',
+    scope: process.env.OVERLEAF_OIDC_SCOPE || 'openid profile email',
+    encryptionKey: process.env.OVERLEAF_OIDC_TOKEN_ENCRYPTION_KEY,
+    maxSessionAge:
+      parseIntOrFail(
+        process.env.OVERLEAF_OIDC_MAX_SESSION_AGE_SECONDS || '28800'
+      ) * 1000,
+    autoProvision: process.env.OVERLEAF_OIDC_AUTO_PROVISION === 'true',
+  },
+
   allowAnonymousReadAndWriteSharing:
     process.env.OVERLEAF_ALLOW_ANONYMOUS_READ_AND_WRITE_SHARING === 'true',
 

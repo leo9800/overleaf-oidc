@@ -332,6 +332,7 @@ module.exports = {
   // replace subdomain with dot to have them accessible on all subdomains
   cookieDomain: process.env.COOKIE_DOMAIN,
   cookieName: process.env.COOKIE_NAME || 'overleaf.sid',
+  oidc: { enabled: false },
   cookieRollingSession: true,
 
   // this is only used if cookies are used for clsi backend

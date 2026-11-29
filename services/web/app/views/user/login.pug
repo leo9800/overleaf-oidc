@@ -13,6 +13,8 @@ block content
 							h1 !{login_support_title}
 						else
 							h1 #{translate("log_in")} 
+					if oidcEnabled
+						a.btn.btn-primary.w-100.mb-3(href='/login/oidc') Log in with SSO
 					form(name='loginForm' data-ol-async-form action='/login' method='POST')
 						input(name='_csrf' type='hidden' value=csrfToken)
 						+formMessagesNewStyle

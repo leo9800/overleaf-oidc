@@ -7,6 +7,17 @@ import Metrics from '@overleaf/metrics'
 
 const RedisStore = RedisStoreFactory(session)
 
+// connect-redis 6 derives TTL from cookie.expires and does not support a TTL
+// callback. Retain OIDC sessions for renewal, independently of browser expiry.
+class OidcAwareRedisStore extends RedisStore {
+  _getTTL(sess) {
+    if (sess.oidc?.deadline) {
+      return Math.max(1, Math.ceil((sess.oidc.deadline - Date.now()) / 1000))
+    }
+    return super._getTTL(sess)
+  }
+}
+
 const MAX_SESSION_SIZE_THRESHOLD = 4096
 
 // Define a custom session store to record session metrics and log large
@@ -14,17 +25,21 @@ const MAX_SESSION_SIZE_THRESHOLD = 4096
 // Also make the SET calls more robust/consistent by adding flags
 // - XX: ensure update in place, expect that the old session value is still in redis at that key
 // - NX: ensure initial set, expect that there is no other session at that key already
-class CustomSessionStore extends RedisStore {
+class CustomSessionStore extends OidcAwareRedisStore {
   static largestSessionSize = 3 * 1024 // ignore sessions smaller than 3KB
   #initialSetStore
   #updateInPlaceStore
+  #client
+  #oidcEnabled
 
-  constructor({ client }) {
+  constructor({ client, oidcEnabled = Settings.oidc?.enabled }) {
     super({ client })
-    this.#initialSetStore = new RedisStore({
+    this.#client = client
+    this.#oidcEnabled = oidcEnabled
+    this.#initialSetStore = new OidcAwareRedisStore({
       client: new CustomSetRedisClient(client, 'NX'),
     })
-    this.#updateInPlaceStore = new RedisStore({
+    this.#updateInPlaceStore = new OidcAwareRedisStore({
       client: new CustomSetRedisClient(client, 'XX'),
     })
   }
@@ -95,7 +110,9 @@ class CustomSessionStore extends RedisStore {
   destroy(sid, cb) {
     // for the destroy method we don't have access to the session object itself
     CustomSessionStore.metric('destroy')
-    super.destroy(sid, cb)
+    if (!this.#oidcEnabled) return super.destroy(sid, cb)
+    // Atomic with refresh's commit script: a refresh cannot resurrect logout.
+    this.#client.del(`sess:${sid}`, `oidc:grant:${sid}`, `oidc:tx:${sid}`, cb)
   }
 }
 

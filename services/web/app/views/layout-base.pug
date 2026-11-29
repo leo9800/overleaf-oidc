@@ -126,5 +126,7 @@ html(
 
 	block foot-scripts
 		+foot-scripts
+		if oidcSession
+			script(src='/oidc-session.js' nonce=scriptNonce defer)
 
 	include _customer_io

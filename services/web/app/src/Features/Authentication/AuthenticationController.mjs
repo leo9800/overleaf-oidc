@@ -181,7 +181,7 @@ const AuthenticationController = {
     )(req, res, next)
   },
 
-  async _finishLoginAsync(user, req, res) {
+  async _finishLoginAsync(user, req, res, { afterSessionSetup } = {}) {
     if (user === false) {
       return AsyncFormHelper.redirect(req, res, '/login')
     } // OAuth2 'state' mismatch
@@ -231,6 +231,10 @@ const AuthenticationController = {
     )
 
     await _afterLoginSessionSetupAsync(req, user)
+
+    // Protocol-specific state must be attached after Passport rotates the ID,
+    // and persisted before the redirect sends the session cookie.
+    await afterSessionSetup?.()
 
     AuthenticationController._clearRedirectFromSession(req)
     AnalyticsRegistrationSourceHelper.clearSource(req.session)
